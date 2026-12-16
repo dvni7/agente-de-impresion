@@ -1,9 +1,11 @@
-# Flujo de CI para firmar el instalador de Windows con SignPath Foundation (gratis).
-# COPIAR este archivo al repo PÚBLICO del agente, en: .github/workflows/firmar-windows.yml
-# SignPath firma el .exe que produce ESTE build, por eso el build debe salir del repo público.
+# Arma el instalador de Windows y, si SignPath está configurado, lo firma.
+# Mientras no exista el secret SIGNPATH_API_TOKEN, el paso de firma se SALTA solo
+# (el workflow queda en verde y produce el instalador sin firmar).
 #
-# Antes de que funcione hay que configurar SignPath (ver SIGNPATH.md) y reemplazar los
-# valores <ENTRE-ANGULOS> por los de tu organización/proyecto en SignPath.
+# Para activar la firma (ver SIGNPATH.md):
+#   1. Postular y ser aprobado en SignPath Foundation.
+#   2. Guardar el token en: Settings -> Secrets -> Actions -> SIGNPATH_API_TOKEN
+#   3. Reemplazar <TU-ORGANIZATION-ID> abajo.
 
 name: Firmar instalador de Windows
 
@@ -15,6 +17,8 @@ on:
 jobs:
   construir-y-firmar:
     runs-on: ubuntu-latest
+    env:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,21 +45,21 @@ jobs:
           name: instalador-sin-firmar
           path: dist/Agente-Impresion-Independencia.exe
 
-      # ---- Firma con SignPath Foundation ----
-      # Requiere: conectar el repo a SignPath y crear un "signing policy" (ver SIGNPATH.md).
-      # Reemplazar los valores <...> por los tuyos. El token va en Secrets del repo.
+      # ---- Firma con SignPath Foundation (solo si el token está configurado) ----
       - name: Firmar con SignPath
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: <TU-ORGANIZATION-ID>
-          project-slug: agente-impresion-independencia
+          project-slug: agente-de-impresion
           signing-policy-slug: release-signing
           github-artifact-id: ${{ steps.artefacto.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: dist-firmado
 
       - name: Guardar el instalador FIRMADO
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: instalador-firmado
