@@ -1,0 +1,62 @@
+# Flujo de CI para firmar el instalador de Windows con SignPath Foundation (gratis).
+# COPIAR este archivo al repo PÚBLICO del agente, en: .github/workflows/firmar-windows.yml
+# SignPath firma el .exe que produce ESTE build, por eso el build debe salir del repo público.
+#
+# Antes de que funcione hay que configurar SignPath (ver SIGNPATH.md) y reemplazar los
+# valores <ENTRE-ANGULOS> por los de tu organización/proyecto en SignPath.
+
+name: Firmar instalador de Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  construir-y-firmar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar NSIS
+        run: sudo apt-get update && sudo apt-get install -y nsis
+
+      - name: Armar el instalador .exe (Node incluido)
+        env:
+          NODE_VERSION: v22.11.0   # fijar la versión para builds reproducibles
+        run: |
+          set -euo pipefail
+          curl -fL -o node-win.zip "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-win-x64.zip"
+          mkdir -p build dist
+          unzip -qj node-win.zip "node-${NODE_VERSION}-win-x64/node.exe" -d build
+          mv build/node.exe build/independencia-agente.exe
+          cp agente.mjs certificado.pem plantillas/lanzar.vbs plantillas/icono.ico build/
+          makensis -V2 -DORIGEN="$PWD/build" -DSALIDA="$PWD/dist/Agente-Impresion-Independencia.exe" plantillas/windows.nsi
+          ls -la dist
+
+      - name: Guardar el instalador sin firmar como artefacto
+        id: artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador-sin-firmar
+          path: dist/Agente-Impresion-Independencia.exe
+
+      # ---- Firma con SignPath Foundation ----
+      # Requiere: conectar el repo a SignPath y crear un "signing policy" (ver SIGNPATH.md).
+      # Reemplazar los valores <...> por los tuyos. El token va en Secrets del repo.
+      - name: Firmar con SignPath
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: <TU-ORGANIZATION-ID>
+          project-slug: agente-impresion-independencia
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.artefacto.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist-firmado
+
+      - name: Guardar el instalador FIRMADO
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador-firmado
+          path: dist-firmado

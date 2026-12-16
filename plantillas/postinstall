@@ -1,0 +1,7 @@
+#!/bin/sh
+# Arranca el agente ahora mismo para quien instaló (después arranca solo al abrir sesión).
+U=$(stat -f%Su /dev/console)
+ID=$(id -u "$U" 2>/dev/null) || exit 0
+launchctl bootout "gui/$ID" /Library/LaunchAgents/cl.cindependencia.agente.plist 2>/dev/null
+launchctl bootstrap "gui/$ID" /Library/LaunchAgents/cl.cindependencia.agente.plist 2>/dev/null
+exit 0
