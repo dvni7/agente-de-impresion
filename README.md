@@ -1,13 +1,14 @@
-# Agente de Impresión Independencia
+# Agente de Impresión
 
-Agente de impresión local del visor de documentos de Constructora Independencia.
-Permite imprimir desde el visor usando las impresoras del propio equipo.
+Agente de impresión local: imprime directo a las impresoras del equipo desde una página web,
+sin pasar por el diálogo de impresión del navegador.
 
+## Cómo funciona
 - Escucha solo en `127.0.0.1` (nadie de la red lo ve).
-- Solo acepta páginas de orígenes permitidos (el dominio del visor).
-- Solo imprime órdenes **firmadas por el servidor**; verifica la firma con `certificado.pem` (certificado público).
+- Solo acepta peticiones de **orígenes permitidos** (configurable con `AGENTE_ORIGENES`).
+- Solo imprime **órdenes firmadas**; verifica la firma con `certificado.pem` (certificado público).
 
-La clave privada de firma **no** está aquí: vive solo en el servidor del visor.
+La clave privada de firma **no** está en este repositorio.
 
 ## Construir el instalador
 - Windows (`.exe`): lo arma el flujo de CI `.github/workflows/firmar-windows.yml`, que además lo firma.
